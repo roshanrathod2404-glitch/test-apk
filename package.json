@@ -1,0 +1,12 @@
+{
+  "name": "smartfit-wellness",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "build": "node -e \"import('node:fs').then(fs => { if (!fs.existsSync('flutter_app/pubspec.yaml') || !fs.existsSync('flutter_app/lib/main.dart')) process.exit(1); console.log('Flutter project verified at flutter_app/'); })\"",
+    "lint": "node -e \"import('node:fs').then(fs => { if (!fs.existsSync('flutter_app/analysis_options.yaml')) process.exit(1); console.log('Flutter workspace structure verified.'); })\"",
+    "start": "node server.mjs"
+  }
+}

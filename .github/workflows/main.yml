@@ -1,0 +1,88 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # The old android/ folder was written by hand, so we build a clean one
+      # here, then keep your own lib/ code and pubspec.yaml untouched.
+      - name: Create a clean Android project
+        run: |
+          cp -r lib /tmp/lib_backup
+          cp pubspec.yaml /tmp/pubspec_backup.yaml
+          rm -rf android
+          flutter create --org com.smartfit --project-name smartfit_wellness --platforms=android .
+          rm -rf lib
+          cp -r /tmp/lib_backup lib
+          cp /tmp/pubspec_backup.yaml pubspec.yaml
+
+      - name: Set app id, minimum Android version and permissions
+        run: |
+          python3 - <<'EOF'
+          import re, pathlib
+
+          OLD = "com.smartfit.smartfit_wellness"
+          NEW = "com.smartfit.wellness"
+
+          # 1) app id + minSdk 23 (needed by the Firebase plugins)
+          for f in ("android/app/build.gradle.kts", "android/app/build.gradle"):
+              p = pathlib.Path(f)
+              if p.exists():
+                  s = p.read_text().replace(OLD, NEW)
+                  s = re.sub(r"minSdk(Version)?(\s*=\s*|\s+)flutter\.minSdkVersion", "minSdk = 23", s)
+                  p.write_text(s)
+
+          # 2) move MainActivity into the com.smartfit.wellness package
+          files = []
+          for ext in ("kt", "java"):
+              files += list(pathlib.Path("android/app/src/main").rglob("MainActivity." + ext))
+          for p in files:
+              s = p.read_text().replace(OLD, NEW)
+              newdir = p.parent.parent / "wellness"
+              newdir.mkdir(parents=True, exist_ok=True)
+              (newdir / p.name).write_text(s)
+              p.unlink()
+              try:
+                  p.parent.rmdir()
+              except OSError:
+                  pass
+
+          # 3) permissions the app needs + a friendly app name
+          m = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          s = m.read_text()
+          perms = ["INTERNET", "CAMERA", "RECORD_AUDIO", "VIBRATE",
+                   "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO"]
+          add = "".join(
+              '    <uses-permission android:name="android.permission.%s"/>\n' % x
+              for x in perms
+          )
+          add += '    <uses-feature android:name="android.hardware.camera" android:required="false"/>\n'
+          add += '    <uses-feature android:name="android.hardware.microphone" android:required="false"/>\n'
+          s = re.sub(r"(<manifest[^>]*>\n)", lambda mo: mo.group(1) + add, s, count=1)
+          s = s.replace('android:label="smartfit_wellness"', 'android:label="SmartFit"')
+          m.write_text(s)
+          EOF
+          echo "--- check ---"

@@ -86,3 +86,17 @@ jobs:
           m.write_text(s)
           EOF
           echo "--- check ---"
+          grep -n "applicationId\|namespace\|minSdk" android/app/build.gradle* || true
+          find android/app/src/main -name "MainActivity.*"
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build APK
+        run: flutter build apk --debug
+
+      - name: Save the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartfit-apk
+          path: flutter_app/build/app/outputs/flutter-apk/app-debug.apk

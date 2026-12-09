@@ -92,6 +92,32 @@ jobs:
       - name: Get packages
         run: flutter pub get
 
+      # Some plugins (like file_picker) are compiled against an older Android SDK,
+      # but a library they use needs SDK 36 or newer. This makes every plugin
+      # use at least SDK 36 without changing your code.
+      - name: Make every plugin use Android SDK 36 or newer
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/force-compile-sdk.gradle <<'EOF'
+          gradle.allprojects { p ->
+            p.afterEvaluate {
+              def a = p.extensions.findByName('android')
+              if (a != null) {
+                def cur = null
+                try { cur = a.compileSdk } catch (Throwable ignored) { }
+                if (cur == null || cur < 36) {
+                  try {
+                    a.compileSdk = 36
+                  } catch (Throwable t1) {
+                    try { a.compileSdkVersion(36) } catch (Throwable t2) { println "compileSdk override skipped for ${p.name}" }
+                  }
+                }
+              }
+            }
+          }
+          EOF
+          cat ~/.gradle/init.d/force-compile-sdk.gradle
+
       - name: Build APK
         run: flutter build apk --debug
 
@@ -100,3 +126,4 @@ jobs:
         with:
           name: smartfit-apk
           path: flutter_app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error

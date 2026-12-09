@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: flutter_app
@@ -25,7 +26,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          cache: true
+          cache: false
 
       # The old android/ folder was written by hand, so we build a clean one
       # here, then keep your own lib/ code and pubspec.yaml untouched.
